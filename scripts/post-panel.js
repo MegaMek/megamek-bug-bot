@@ -36,20 +36,28 @@
 // Uses Discord's REST API only, so it is safe to run while the bot is running elsewhere.
 //
 //   node --env-file=.env scripts/post-panel.js [channel id]     (default: STAFF_CHANNEL_ID, the reports channel)
+//   node --env-file=.env scripts/post-panel.js --edit <message id> [channel id]   rewrites the posted panel
 
 import { REST, Routes } from 'discord.js';
 import { PANEL_TEXT, panelButtons } from '../src/forms.js';
 
-const channelId = process.argv[2] ?? process.env.STAFF_CHANNEL_ID;
+const args = process.argv.slice(2);
+const editIndex = args.indexOf('--edit');
+const editId = editIndex >= 0 ? args.splice(editIndex, 2)[1] : null;
+const channelId = args[0] ?? process.env.STAFF_CHANNEL_ID;
 if (!process.env.DISCORD_TOKEN || !channelId) {
     console.error('Needs DISCORD_TOKEN and a channel: run with --env-file=.env, and pass a channel id if STAFF_CHANNEL_ID is empty.');
     process.exit(1);
 }
 
 const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
-const message = await rest.post(Routes.channelMessages(channelId), {
-    body: { content: PANEL_TEXT, components: [panelButtons().toJSON()], allowed_mentions: { parse: [] } },
-});
+const body = { content: PANEL_TEXT, components: [panelButtons().toJSON()], allowed_mentions: { parse: [] } };
+if (editId) {
+    await rest.patch(Routes.channelMessage(channelId, editId), { body });
+    console.log(`Updated the panel in message ${editId}.`);
+    process.exit(0);
+}
+const message = await rest.post(Routes.channelMessages(channelId), { body });
 console.log(`Posted the panel as message ${message.id}.`);
 try {
     await rest.put(Routes.channelMessagesPin(channelId, message.id));

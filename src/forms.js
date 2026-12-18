@@ -193,17 +193,24 @@ export function panelButtons() {
     );
 }
 
-/** The text of the pinned post above the panel buttons. */
+/**
+ * The text of the pinned post above the panel buttons, in the order a player arrives: Help > Report a Bug in the
+ * game has already saved the .zip, the GitHub step put them off, and the game's Discord button sent them here.
+ */
 export const PANEL_TEXT = [
-    '**Found a bug or wrong data? Press Report a bug and the bot walks you through it.**',
+    '**No GitHub account? Report it here, and the MegaMek team files it on GitHub for you.**',
     '',
-    '- Attach your files in the form, up to 25 MB each. In MegaMek or MekHQ, Help > Report a Bug saves a .zip with '
-        + "your save and logs. That's the most useful thing you can send.",
-    '- For wrong unit or planet data, include the book, edition and page.',
-    '- Got an idea instead? Press Suggest a feature.',
+    'Came from Help > Report a Bug in the game? Keep the .zip it saved. It holds your save and logs, and it\'s the '
+        + 'most useful thing you can send.',
+    '1. Press **Report a bug** and pick the program.',
+    '2. Say what happened, and attach the .zip in the form (up to 25 MB per file).',
+    '3. A member of the team checks it and files it.',
     '',
-    'Everything the bot says to you is private. A member of the MegaMek team checks each report before it goes to '
-        + "GitHub, and you'll only hear back if it isn't filed. One bug per report, please.",
+    'No .zip? In MegaMek or MekHQ, Help > Report a Bug saves one. Wrong unit or planet data needs no .zip: give the '
+        + 'book, edition and page. Got an idea instead? Press **Suggest a feature**.',
+    '',
+    "Everything the bot says to you is private, and you'll only hear back if a report isn't filed. One bug per "
+        + 'report, please.',
 ].join('\n');
 
 /** The optional button on the player's thank-you message. */
