@@ -124,3 +124,12 @@ fork `megamek`, `megameklab` and `mekhq` to your own account, create an attachme
   attached through GitHub's own issue form.
 - Then set `GITHUB_OWNER=MegaMek`, `ATTACHMENTS_REPOSITORY=bug-report-files`, the new `GITHUB_TOKEN`, run
   `node scripts/check-github.js` and `node scripts/check-issue-access.js`, and reset the Discord token.
+
+## Licence
+
+Copyright (C) 2026 The MegaMek Team. All Rights Reserved.
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License (GPL), version 3 or (at your option) any later version, as published by the Free Software Foundation. It is
+distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the full text in [LICENSE](LICENSE).

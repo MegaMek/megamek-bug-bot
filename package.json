@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Discord bot that turns MegaMek suite bug reports into GitHub issues, with staff approval",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "src/bot.js",
   "engines": {
