@@ -53,7 +53,7 @@ export const REPORT_KINDS = [
         label: 'MegaMekLab: something broke designing a unit',
         description: 'Construction rules, record sheets, the editor misbehaving',
         filesHint: 'Screenshots, and the unit file (.mtf or .blk) you were working on.',
-        stepsHint: 'Numbered steps, if you can. Then paste Help > Report a Bug > Copy System Data.' },
+        stepsHint: 'Numbered steps from the start. Then paste Help > Report a Bug > Copy System Data.' },
     { value: 'mekhq', commandName: 'MekHQ', kind: 'program', repository: 'mekhq', label: 'MekHQ: something broke in a campaign',
         description: 'Personnel, repairs, finances, contracts, anything in a campaign',
         filesHint: 'In MekHQ, Help > Report a Bug saves a .zip of your campaign and logs. Add screenshots too.' },
@@ -140,13 +140,20 @@ function programForm(choice) {
     const display = REPOSITORIES[choice.repository].display;
     return new ModalBuilder().setCustomId(`report-form:${choice.value}`).setTitle(`Report a ${display} bug`)
         .addLabelComponents(
-            textField('title', 'Title', 'One line, e.g. "MASC failure ignores Edge"', TextInputStyle.Short, true, 120),
+            // Minimum lengths keep out one-line reports the team can't act on; Discord keeps the text typed so far
+            // and tells the player how much more it needs.
+            textField('title', 'Title', 'A short summary, e.g. "MASC failure ignores Edge"', TextInputStyle.Short,
+                true, 120, 10),
             textField('what-went-wrong', 'What went wrong',
-                'What you saw. For rules problems, name the book, edition and page.', TextInputStyle.Paragraph, true),
-            textField('expected', 'What you expected instead', 'One line is enough.', TextInputStyle.Paragraph, true),
+                'Which unit, which phase, what you did and what happened.', TextInputStyle.Paragraph, true, 4000, 50,
+                'My Atlas AS7-D hit a Locust with its AC/20 in the firing phase, and the Locust took no damage.'),
+            textField('expected', 'What you expected instead',
+                'What should have happened, and why. For a rule: book, edition and page.', TextInputStyle.Paragraph,
+                true, 4000, 20, 'The Locust takes 20 damage to the hit location (Total Warfare, p. 113).'),
             textField('steps', 'Steps to reproduce',
-                choice.stepsHint ?? 'Numbered steps, if you can make it happen again.', TextInputStyle.Paragraph,
-                false),
+                choice.stepsHint ?? 'Numbered steps from the start, so the team can make it happen again.',
+                TextInputStyle.Paragraph, true, 4000, 30,
+                '1. Load the attached save\n2. Select the Atlas\n3. Fire the AC/20 at the Locust'),
             filesField('Your files', choice.filesHint),
         );
 }
@@ -156,12 +163,14 @@ function dataForm(choice) {
     return new ModalBuilder().setCustomId(`report-form:${choice.value}`).setTitle('Report a data problem')
         .addLabelComponents(
             textField('entry', 'Which unit, planet or file?', 'The exact name, e.g. Marauder MAD-3R',
-                TextInputStyle.Short, true, 150),
-            textField('whats-wrong', 'What\'s wrong', 'What the data says now.', TextInputStyle.Paragraph, true),
+                TextInputStyle.Short, true, 150, 3),
+            textField('whats-wrong', 'What\'s wrong', 'What the data says now, and where you saw it.',
+                TextInputStyle.Paragraph, true, 4000, 20,
+                'The left arm has 2 Medium Lasers in MegaMekLab and on the record sheet.'),
             textField('should-be', 'What it should be', 'What it should say instead.', TextInputStyle.Paragraph,
-                true),
+                true, 4000, 5, 'One Medium Laser and one Small Laser in the left arm.'),
             textField('source', 'Source', 'Book, edition and page. Canon data isn\'t changed without a source.',
-                TextInputStyle.Short, true, 300),
+                TextInputStyle.Short, true, 300, 5, 'Technical Readout: 3025, p. 98'),
             filesField('Photo or screenshot', 'A photo of the page, a screenshot, or the data file. Optional.'),
         );
 }
@@ -238,13 +247,14 @@ export function rfeForm(program) {
         .addOptions(RFE_KINDS.map((kind) => ({ label: kind, value: kind })));
     return new ModalBuilder().setCustomId(`rfe-form:${program}`).setTitle(`Suggest an idea for ${display}`)
         .addLabelComponents(
-            textField('title', 'Title', 'One line, e.g. "Show remaining jump MP on the unit tooltip"',
-                TextInputStyle.Short, true, 120),
+            textField('title', 'Title', 'A short summary, e.g. "Show remaining jump MP on the unit tooltip"',
+                TextInputStyle.Short, true, 120, 10),
             new LabelBuilder().setLabel('What kind of request is this?')
                 .setDescription('Pick the closest one.').setStringSelectMenuComponent(kinds),
             textField('request', 'What would you like to see?',
-                'For official rules or errata: name the book, edition and page, and quote the text.',
-                TextInputStyle.Paragraph, true),
+                'Describe it fully. For rules or errata: book, edition, page, and the text.',
+                TextInputStyle.Paragraph, true, 4000, 50,
+                'Show how much jump MP a unit has left on its tooltip during the movement phase.'),
             textField('why', 'Why is it worth doing?',
                 'What problem it solves and who it helps. A rules citation is answer enough.',
                 TextInputStyle.Paragraph, false),
@@ -261,9 +271,20 @@ export function rejectForm(draftId) {
             true, 1000));
 }
 
-function textField(id, label, description, style, isRequired, maxLength = 4000) {
-    return new LabelBuilder().setLabel(label).setDescription(description).setTextInputComponent(
-        new TextInputBuilder().setCustomId(id).setStyle(style).setRequired(isRequired).setMaxLength(maxLength));
+/**
+ * @param {number} [minLength] the fewest characters Discord accepts; 0 for none
+ * @param {string} [placeholder] a grey example shown in the empty box
+ */
+function textField(id, label, description, style, isRequired, maxLength = 4000, minLength = 0, placeholder = '') {
+    const input = new TextInputBuilder().setCustomId(id).setStyle(style).setRequired(isRequired)
+        .setMaxLength(maxLength);
+    if (minLength > 0) {
+        input.setMinLength(minLength);
+    }
+    if (placeholder) {
+        input.setPlaceholder(placeholder);
+    }
+    return new LabelBuilder().setLabel(label).setDescription(description).setTextInputComponent(input);
 }
 
 function filesField(label, description) {
