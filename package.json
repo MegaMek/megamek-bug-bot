@@ -1,0 +1,24 @@
+{
+  "name": "megamek-bug-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Discord bot that turns MegaMek suite bug reports into GitHub issues, with staff approval",
+  "type": "module",
+  "main": "src/bot.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node --env-file=.env src/bot.js",
+    "register": "node --env-file=.env src/registerCommands.js",
+    "preview": "node src/preview.js",
+    "check": "node scripts/check-discord.js",
+    "list-server": "node --env-file=.env scripts/list-server.js",
+    "test":"node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@octokit/rest": "^21.0.0",
+    "adm-zip": "^0.5.16",
+    "discord.js": "^14.16.0"
+  }
+}
