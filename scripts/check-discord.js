@@ -45,7 +45,7 @@ const missing = used.filter((name) => discord[name] === undefined);
 console.log(missing.length ? `Missing discord.js exports: ${missing}` : 'All discord.js exports present');
 
 const { StringSelectMenuBuilder } = discord;
-const { bugCommand, commandChoices, githubButton, githubForm, kindMenu, rejectForm, REPORT_KINDS, reportForm, RFE_PROGRAMS, rfeCommand, rfeForm, rfeMenu } = await import('../src/forms.js');
+const { bugCommand, commandChoices, githubButton, githubForm, kindMenu, PANEL_TEXT, panelButtons, rejectForm, REPORT_KINDS, reportForm, RFE_PROGRAMS, rfeCommand, rfeForm, rfeMenu } = await import('../src/forms.js');
 kindMenu().toJSON();
 for (const choice of REPORT_KINDS) {
     const form = reportForm(choice).toJSON();
@@ -59,6 +59,10 @@ githubForm('abcd1234', 'octocat').toJSON();
 bugCommand('everyone').toJSON();
 rfeCommand('everyone').toJSON();
 rfeMenu().toJSON();
+panelButtons().toJSON();
+if (PANEL_TEXT.length > 2000) {
+    throw new Error(`panel text is ${PANEL_TEXT.length} characters; Discord allows 2000`);
+}
 for (const program of RFE_PROGRAMS) {
     const form = rfeForm(program.value).toJSON();
     if (form.title.length > 45 || form.components.length > 5) {

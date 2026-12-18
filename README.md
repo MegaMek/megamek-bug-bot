@@ -59,10 +59,12 @@ in Server Settings > Roles; Engineer isn't.
 
 ## The channels
 
-- **#bug-reports**, public: players type `/bug` here. Everything the bot says to a player is private, so the
-  channel itself stays quiet.
-- **A private review channel** (`STAFF_CHANNEL_ID`), seen by Developer, Engineer and the bot: the review posts.
-  Keep it private, since the posts carry players' save files and logs.
+- **#bug-reports** (`STAFF_CHANNEL_ID`), public: players report here, and the review posts go here too (decided
+  2026-12-18; players can see them, but only the team's buttons work). Players cannot send messages in it, and
+  Discord then hides the box slash commands are typed in, so a pinned post with **Report a bug** and **Suggest a
+  feature** buttons starts the same menus as `/bug` and `/rfe`. Post it once with
+  `node --env-file=.env scripts/post-panel.js`; it uses the REST API only, so it is safe while the bot runs elsewhere.
+- In Server Settings > Integrations > MegaMek Bug Bot, `/bug` and `/rfe` allow @everyone, in #bug-reports only.
 
 ## Running it
 

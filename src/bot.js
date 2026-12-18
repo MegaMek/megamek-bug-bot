@@ -108,6 +108,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
             await onBugCommand(interaction);
         } else if (interaction.isChatInputCommand() && interaction.commandName === 'rfe') {
             await onRfeCommand(interaction);
+        } else if (interaction.isButton() && interaction.customId === 'panel-bug') {
+            await onPanelBug(interaction);
+        } else if (interaction.isButton() && interaction.customId === 'panel-rfe') {
+            await onPanelRfe(interaction);
         } else if (interaction.isStringSelectMenu() && interaction.customId === 'rfe-program') {
             await onRfeProgramPicked(interaction);
         } else if (interaction.isModalSubmit() && interaction.customId.startsWith('rfe-form:')) {
@@ -192,6 +196,18 @@ async function onBugCommand(interaction) {
         components: [kindMenu(dataOnly)],
         flags: MessageFlags.Ephemeral,
     });
+}
+
+/** The pinned post's Report a bug button: the same menu as /bug on its own. */
+async function onPanelBug(interaction) {
+    await interaction.reply({ content: 'Thanks for helping the MekTechs! What are you reporting?',
+        components: [kindMenu()], flags: MessageFlags.Ephemeral });
+}
+
+/** The pinned post's Suggest a feature button: the same menu as /rfe on its own. */
+async function onPanelRfe(interaction) {
+    await interaction.reply({ content: 'Got an idea for the MekTechs? Which program is it for?',
+        components: [rfeMenu()], flags: MessageFlags.Ephemeral });
 }
 
 async function onKindPicked(interaction) {

@@ -182,6 +182,30 @@ function dataForm(choice) {
         );
 }
 
+/**
+ * The buttons on the pinned post in the reports channel. Players there cannot send messages, and Discord then also
+ * hides the box slash commands are typed in, so these start the same menus as /bug and /rfe.
+ */
+export function panelButtons() {
+    return new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('panel-bug').setStyle(ButtonStyle.Primary).setLabel('Report a bug'),
+        new ButtonBuilder().setCustomId('panel-rfe').setStyle(ButtonStyle.Secondary).setLabel('Suggest a feature'),
+    );
+}
+
+/** The text of the pinned post above the panel buttons. */
+export const PANEL_TEXT = [
+    '**Found a bug or wrong data? Press Report a bug and the bot walks you through it.**',
+    '',
+    '- Attach your files in the form, up to 25 MB each. In MegaMek or MekHQ, Help > Report a Bug saves a .zip with '
+        + "your save and logs. That's the most useful thing you can send.",
+    '- For wrong unit or planet data, include the book, edition and page.',
+    '- Got an idea instead? Press Suggest a feature.',
+    '',
+    'Everything the bot says to you is private. A member of the MegaMek team checks each report before it goes to '
+        + "GitHub, and you'll only hear back if it isn't filed. One bug per report, please.",
+].join('\n');
+
 /** The optional button on the player's thank-you message. */
 export function githubButton(draftId, current) {
     return new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`bug-github:${draftId}`)
