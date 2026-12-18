@@ -42,14 +42,24 @@ if (-not (Test-Path (Join-Path $botFolder '.env'))) {
     Write-Output "No .env in $botFolder. Copy it from the other PC (or .env.example and fill it in) first."
     exit 1
 }
-if (-not (Test-Path (Join-Path $botFolder 'node_modules'))) {
-    Write-Output 'Installing packages...'
-    Push-Location $botFolder
-    npm install --omit=dev
-    Pop-Location
+Stop-Bot
+
+# Every run installs exactly what package-lock.json lists, so "git pull" then this script is a whole update. npm.cmd,
+# not npm: PowerShell's default policy blocks npm.ps1. "ci" never rewrites the lock file, so the next pull is clean.
+Write-Output 'Installing packages...'
+Push-Location $botFolder
+npm.cmd ci --omit=dev --no-fund
+$npmResult = $LASTEXITCODE
+Pop-Location
+if ($npmResult -ne 0) {
+    Write-Output 'npm could not install the packages; the bot was not started.'
+    exit 1
 }
 
-Stop-Bot
+# Only a log-in after this start counts: the day's log already holds earlier ones.
+$log = Join-Path $botFolder ("logs\bot-{0}.log" -f (Get-Date -Format yyyy-MM-dd))
+$linesBefore = 0
+if (Test-Path $log) { $linesBefore = @(Get-Content $log).Count }
 $runScript = Join-Path $PSScriptRoot 'run-bot.cmd'
 $user = "$env:USERDOMAIN\$env:USERNAME"
 $action = New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" `
@@ -65,10 +75,16 @@ Register-ScheduledTask -TaskName $taskName -Force -Action $action -Trigger $trig
     Out-Null
 Start-ScheduledTask -TaskName $taskName
 
-$log = Join-Path $botFolder ("logs\bot-{0}.log" -f (Get-Date -Format yyyy-MM-dd))
-for ($i = 0; $i -lt 20; $i++) {
+$loggedIn = $false
+for ($i = 0; $i -lt 30 -and -not $loggedIn; $i++) {
     Start-Sleep -Seconds 1
-    if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'Logged in as' -Quiet)) { break }
+    if (Test-Path $log) {
+        $loggedIn = [bool](Get-Content $log | Select-Object -Skip $linesBefore | Select-String -Pattern 'Logged in as' -Quiet)
+    }
 }
-Write-Output "Installed the $taskName task. Last lines of $log :"
-if (Test-Path $log) { Get-Content $log -Tail 3 }
+if ($loggedIn) {
+    Write-Output "The bot is running. New lines in $log :"
+} else {
+    Write-Output "The bot has not logged in after 30 seconds. Check $log :"
+}
+if (Test-Path $log) { Get-Content $log | Select-Object -Skip $linesBefore }

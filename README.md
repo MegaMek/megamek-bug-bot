@@ -111,9 +111,10 @@ in the bot folder and run:
 powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
 ```
 
-It installs the packages if needed, registers the task for that folder, starts it and shows the log. `-Uninstall`
-stops the bot and removes the task. Only one PC may run the bot: two copies would share one token, so uninstall it
-on the old PC when you move it. Do not also run `npm start` while the task runs.
+It installs the packages from `package-lock.json`, registers the task for that folder, starts the bot and waits until
+it has logged in. To update, run `git pull` and then the same command. `-Uninstall` stops the bot and removes the
+task. Only one PC may run the bot: two copies would share one token, so uninstall it on the old PC when you move it,
+and never test the installer on a second PC while the bot runs. Do not also run `npm start` while the task runs.
 
 The PC must stay on and awake: set it never to sleep while plugged in.
 
