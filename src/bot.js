@@ -59,6 +59,7 @@ import { GitHub } from './github.js';
 import { GITHUB_USERNAME, GitHubNames } from './githubNames.js';
 import { buildIssue, REPOSITORIES } from './issueBody.js';
 import { reminderText } from './reminder.js';
+import { StickyPanel } from './stickyPanel.js';
 import { parseSystemInfo } from './systemInfo.js';
 
 /**
@@ -80,7 +81,10 @@ const githubNames = new GitHubNames(config.dataDirectory);
  */
 const githubChecks = new Map();
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+// GuildMessages (not the privileged message-content intent) tells the bot when anything is posted, for the panel.
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages] });
+const panel = new StickyPanel(client, config.staffChannelId);
+client.on(Events.MessageCreate, (message) => panel.onMessage(message));
 
 client.once(Events.ClientReady, (readyClient) => {
     const elsewhere = Object.entries(config.repositoryOwners).map(([name, owner]) => `, ${name} to ${owner}`).join('');
@@ -93,6 +97,8 @@ client.once(Events.ClientReady, (readyClient) => {
             + `ping ${client.ws.ping} ms`);
     }, 5 * 60 * 1000).unref();
     scheduleReminder();
+    // Puts the panel at the bottom on start, in case posts arrived while the bot was down.
+    panel.scheduleMove();
 });
 
 client.on(Events.ShardDisconnect, (event) => console.warn(`${new Date().toISOString()} disconnected (${event.code})`));
