@@ -15,11 +15,11 @@
     "preview": "node src/preview.js",
     "check": "node scripts/check-discord.js",
     "list-server": "node --env-file=.env scripts/list-server.js",
-    "test":"node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "@octokit/rest": "^21.0.0",
-    "adm-zip": "^0.5.16",
+    "adm-zip": "^0.6.1",
     "discord.js": "^14.16.0"
   }
 }
