@@ -198,7 +198,8 @@ export function panelButtons() {
  * game has already saved the .zip, the GitHub step put them off, and the game's Discord button sent them here.
  */
 export const PANEL_TEXT = [
-    '**No GitHub account? Report it here, and the MegaMek team files it on GitHub for you.**',
+    '## Found a bug?',
+    'No GitHub account? Report it here, and the MegaMek team files it on GitHub for you.',
     '',
     'Came from Help > Report a Bug in the game? Keep the .zip it saved. It holds your save and logs, and it\'s the '
         + 'most useful thing you can send.',
@@ -207,10 +208,14 @@ export const PANEL_TEXT = [
     '3. A member of the team checks it and files it.',
     '',
     'No .zip? In MegaMek or MekHQ, Help > Report a Bug saves one. Wrong unit or planet data needs no .zip: give the '
-        + 'book, edition and page. Got an idea instead? Press **Suggest a feature**.',
+        + 'book, edition and page. One bug per report, please.',
+    '## Got an idea?',
+    'Requests for enhancement (RFEs) go here too: a new feature, or a better way to do something.',
+    '1. Press **Suggest a feature** and pick the program.',
+    '2. Say what you\'d like and why it helps.',
+    '3. A member of the team checks it and files it.',
     '',
-    "Everything the bot says to you is private, and you'll only hear back if a report isn't filed. One bug per "
-        + 'report, please.',
+    "-# Everything the bot says to you is private, and you'll only hear back if something isn't filed.",
 ].join('\n');
 
 /** The optional button on the player's thank-you message. */
