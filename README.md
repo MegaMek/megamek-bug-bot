@@ -129,7 +129,6 @@ fork `megamek`, `megameklab` and `mekhq` to your own account, create an attachme
 
 Copyright (C) 2026 The MegaMek Team. All Rights Reserved.
 
-This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
-License (GPL), version 3 or (at your option) any later version, as published by the Free Software Foundation. It is
-distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the full text in [LICENSE](LICENSE).
+Licensed under the GNU General Public License (GPL), version 3 or (at your option) any later version, like the code of
+MegaMek, MegaMekLab and MekHQ. See [LICENSE](LICENSE) for the details and the intellectual property notices, and
+[LICENSE.code](LICENSE.code) for the full license text.
