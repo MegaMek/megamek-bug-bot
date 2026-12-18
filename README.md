@@ -104,10 +104,16 @@ fork `megamek`, `megameklab` and `mekhq` to your own account, create an attachme
 `scripts/run-bot.cmd` runs the bot and starts it again two minutes after it stops, logging to
 `logs/bot-YYYY-MM-DD.log`. The two minutes keep a bot that cannot log in under Discord's 1,000 log-ins a day.
 
-Task Scheduler starts it when you log in, in a hidden window: task **MegaMek Bug Bot**, action
-`powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "& '<folder>\scripts\run-bot.cmd'"`,
-trigger At log on, with no time limit and allowed on battery. To stop the bot, end the task in Task Scheduler and then
-the `node.exe` running `src/bot.js`. Do not also run `npm start` while the task runs: two copies would share one token.
+Task Scheduler starts it when you log in, in a hidden window (task **MegaMek Bug Bot**). To set that up, put `.env`
+in the bot folder and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
+```
+
+It installs the packages if needed, registers the task for that folder, starts it and shows the log. `-Uninstall`
+stops the bot and removes the task. Only one PC may run the bot: two copies would share one token, so uninstall it
+on the old PC when you move it. Do not also run `npm start` while the task runs.
 
 The PC must stay on and awake: set it never to sleep while plugged in.
 

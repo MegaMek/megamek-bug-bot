@@ -17,7 +17,7 @@ if not exist logs mkdir logs
 for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd"') do set TODAY=%%d
 set LOG=logs\bot-%TODAY%.log
 echo %DATE% %TIME% starting the bot>> "%LOG%"
-"C:\Program Files\nodejs\node.exe" --env-file=.env src\bot.js >> "%LOG%" 2>&1
+node --env-file=.env src\bot.js >> "%LOG%" 2>&1
 echo %DATE% %TIME% the bot stopped with code %ERRORLEVEL%; starting it again in 2 minutes>> "%LOG%"
 timeout /t 120 /nobreak > nul
 goto loop
