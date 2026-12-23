@@ -4,7 +4,8 @@
 # (at your option) any later version. See LICENSE and LICENSE.code.
 #
 # Registers the "MegaMek Bug Bot" task in Windows Task Scheduler for the folder this script sits in, then starts it.
-# The task runs scripts\run-bot.cmd in a hidden window when you log in. Run it again after moving the folder.
+# The task runs scripts\run-bot.cmd at boot, at log-on and every 15 minutes, whether or not anyone is signed in. Run it
+# again, from an admin PowerShell, after moving the folder.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1             install and start
 #   powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1 -Uninstall  stop and remove
@@ -34,6 +35,12 @@ if ($Uninstall) {
     return
 }
 
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+    Write-Output 'Run this from an admin PowerShell (right-click PowerShell > Run as administrator): a task that starts at boot needs it.'
+    exit 1
+}
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Write-Output 'Node is not installed. Install Node 20 or newer from https://nodejs.org and run this again.'
     exit 1
@@ -65,12 +72,20 @@ $user = "$env:USERDOMAIN\$env:USERNAME"
 $action = New-ScheduledTaskAction -Execute "$PSHOME\powershell.exe" `
     -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command `"& '$runScript'`"" `
     -WorkingDirectory $botFolder
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+# At boot, so a Windows Update restart brings it back with nobody signed in; at log-on as before; and every 15
+# minutes, which starts it again if it was ended. run-bot.cmd quits at once when a bot is already running.
+$triggers = @(
+    (New-ScheduledTaskTrigger -AtStartup),
+    (New-ScheduledTaskTrigger -AtLogOn -User $user),
+    (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15))
+)
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 3 `
     -RestartInterval (New-TimeSpan -Minutes 5)
-$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName $taskName -Force -Action $action -Trigger $trigger -Settings $settings `
+# S4U is "run whether the user is logged on or not" without storing a password. The bot only needs the internet and
+# its own folder, which S4U allows.
+$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType S4U -RunLevel Limited
+Register-ScheduledTask -TaskName $taskName -Force -Action $action -Trigger $triggers -Settings $settings `
     -Principal $principal -Description "Runs the MegaMek Discord bug bot ($botFolder) and restarts it if it stops." |
     Out-Null
 Start-ScheduledTask -TaskName $taskName

@@ -69,6 +69,9 @@ import { parseSystemInfo } from './systemInfo.js';
 const ACCEPTED_EXTENSIONS = ['.zip', '.log', '.txt', '.gz', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.pdf',
     '.csv', '.xml', '.yml', '.yaml', '.mtf', '.blk', '.mul'];
 
+/** Minutes without a ready Discord connection before the bot quits so its restart loop starts it fresh. */
+const WATCHDOG_MINUTES = 10;
+
 const config = loadConfig();
 const github = new GitHub(config);
 const drafts = new DraftStore(config.dataDirectory);
@@ -91,11 +94,27 @@ client.once(Events.ClientReady, (readyClient) => {
     const mode = config.dryRun ? 'DRY RUN: nothing will be written to GitHub'
         : `filing to ${config.githubOwner}${elsewhere}`;
     console.log(`Logged in as ${readyClient.user.tag}; ${mode}`);
-    // A connection check every 5 minutes, so a bot that has quietly lost Discord shows in the log.
+    // A connection check every minute, logged every 5, so a bot that has quietly lost Discord shows in the log.
+    // Watchdog: if the connection has not been ready for 10 minutes, quit, and run-bot.cmd starts a fresh bot.
+    let lastReady = Date.now();
+    let checks = 0;
     setInterval(() => {
-        console.log(`${new Date().toISOString()} connection: ${client.ws.status === 0 ? 'ready' : `status ${client.ws.status}`}, `
-            + `ping ${client.ws.ping} ms`);
-    }, 5 * 60 * 1000).unref();
+        const isReady = client.ws.status === 0;
+        if (isReady) {
+            lastReady = Date.now();
+        }
+        const minutesDown = Math.floor((Date.now() - lastReady) / 60_000);
+        if (minutesDown >= WATCHDOG_MINUTES) {
+            console.error(`${new Date().toISOString()} watchdog: not connected for ${minutesDown} minutes `
+                + `(status ${client.ws.status}); quitting so the bot restarts`);
+            process.exit(1);
+        }
+        checks++;
+        if (!isReady || (checks % 5 === 0)) {
+            console.log(`${new Date().toISOString()} connection: ${isReady ? 'ready' : `status ${client.ws.status}`}, `
+                + `ping ${client.ws.ping} ms`);
+        }
+    }, 60 * 1000).unref();
     scheduleReminder();
     // Puts the panel at the bottom on start, in case posts arrived while the bot was down.
     panel.scheduleMove();
@@ -771,4 +790,11 @@ function safeFileName(name) {
     return name.replace(/[^A-Za-z0-9._-]+/g, '_');
 }
 
+// A log-in that never finishes would get past the watchdog, which starts once the bot is ready.
+const loginTimer = setTimeout(() => {
+    console.error(`${new Date().toISOString()} watchdog: not logged in after ${WATCHDOG_MINUTES} minutes; quitting `
+        + 'so the bot restarts');
+    process.exit(1);
+}, WATCHDOG_MINUTES * 60 * 1000);
+client.once(Events.ClientReady, () => clearTimeout(loginTimer));
 client.login(config.discordToken);

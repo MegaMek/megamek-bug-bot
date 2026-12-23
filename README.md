@@ -108,8 +108,13 @@ fork `megamek`, `megameklab` and `mekhq` to your own account, create an attachme
 `scripts/run-bot.cmd` runs the bot and starts it again two minutes after it stops, logging to
 `logs/bot-YYYY-MM-DD.log`. The two minutes keep a bot that cannot log in under Discord's 1,000 log-ins a day.
 
-Task Scheduler starts it when you log in, in a hidden window (task **MegaMek Bug Bot**). To set that up, put `.env`
-in the bot folder and run:
+The bot also watches its own connection: if Discord has not been reachable for 10 minutes, or the first log-in has
+not finished after 10 minutes, it quits with a `watchdog:` line in the log, and the loop starts a fresh one.
+
+Task Scheduler (task **MegaMek Bug Bot**) starts it at boot, when you log in, and every 15 minutes, whether or not
+anyone is signed in. So a Windows Update restart, a sign-out or an ended task brings it back within 15 minutes. If a
+bot is already running, `run-bot.cmd` quits at once, so these starts never make a second copy. To set that up, put
+`.env` in the bot folder and run this from an **admin** PowerShell (a task that runs at boot needs it):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install-task.ps1
