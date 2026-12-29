@@ -143,23 +143,22 @@ function programForm(choice) {
     const display = REPOSITORIES[choice.repository].display;
     return new ModalBuilder().setCustomId(`report-form:${choice.value}`).setTitle(`Report a ${display} bug`)
         .addLabelComponents(
-            // Minimum lengths keep out one-line reports the team can't act on; Discord keeps the text typed so far
-            // and tells the player how much more it needs.
+            // No minimum lengths, here or in any form: Discord refuses a box that is too short with only "Something
+            // went wrong", naming neither the box nor the shortfall, and never sends the form to the bot. Thin
+            // reports are turned back at the team's review instead, with a reason the player can read.
             textField('title', 'Title', 'A short summary, e.g. "MASC failure ignores Edge"', TextInputStyle.Short,
-                true, 120, 10),
+                true, 120),
             textField('what-went-wrong', 'What went wrong',
-                'Which unit, which phase, what you did and what happened.', TextInputStyle.Paragraph, true, 4000, 50,
+                'Which unit, which phase, what you did and what happened.', TextInputStyle.Paragraph, true, 4000,
                 'My Atlas AS7-D hit a Locust with its AC/20 in the firing phase, and the Locust took no damage.'),
             textField('expected', 'What you expected instead',
                 'What should have happened, and why. For a rule: book, edition and page.', TextInputStyle.Paragraph,
-                // Short answers such as "No error." are complete for a crash; 8 lets them through (closed issues,
-                // 2026-12-18: a 20 minimum would have turned away 6% of reports that were fixed).
-                true, 4000, 8, 'The Locust takes 20 damage to the hit location (Total Warfare, p. 113).'),
+                true, 4000, 'The Locust takes 20 damage to the hit location (Total Warfare, p. 113).'),
             // Required, but "Load save" is enough when a save is attached: 132 of the 188 fixed reports with no
             // steps had files.
             textField('steps', 'Steps to reproduce',
                 choice.stepsHint ?? 'With a save attached, "Load the save and end the turn" is enough.',
-                TextInputStyle.Paragraph, true, 4000, 8,
+                TextInputStyle.Paragraph, true, 4000,
                 '1. Load the attached save\n2. Select the Atlas\n3. Fire the AC/20 at the Locust'),
             filesField('Your files', choice.filesHint),
         );
@@ -170,14 +169,14 @@ function dataForm(choice) {
     return new ModalBuilder().setCustomId(`report-form:${choice.value}`).setTitle('Report a data problem')
         .addLabelComponents(
             textField('entry', 'Which unit, planet or file?', 'The exact name, e.g. Marauder MAD-3R',
-                TextInputStyle.Short, true, 150, 3),
+                TextInputStyle.Short, true, 150),
             textField('whats-wrong', 'What\'s wrong', 'What the data says now, and where you saw it.',
-                TextInputStyle.Paragraph, true, 4000, 20,
+                TextInputStyle.Paragraph, true, 4000,
                 'The left arm has 2 Medium Lasers in MegaMekLab and on the record sheet.'),
             textField('should-be', 'What it should be', 'What it should say instead.', TextInputStyle.Paragraph,
-                true, 4000, 5, 'One Medium Laser and one Small Laser in the left arm.'),
+                true, 4000, 'One Medium Laser and one Small Laser in the left arm.'),
             textField('source', 'Source', 'Book, edition and page. Canon data isn\'t changed without a source.',
-                TextInputStyle.Short, true, 300, 5, 'Technical Readout: 3025, p. 98'),
+                TextInputStyle.Short, true, 300, 'Technical Readout: 3025, p. 98'),
             filesField('Photo or screenshot', 'A photo of the page, a screenshot, or the data file. Optional.'),
         );
 }
@@ -291,12 +290,12 @@ export function rfeForm(program) {
     return new ModalBuilder().setCustomId(`rfe-form:${program}`).setTitle(`Suggest an idea for ${display}`)
         .addLabelComponents(
             textField('title', 'Title', 'A short summary, e.g. "Show remaining jump MP on the unit tooltip"',
-                TextInputStyle.Short, true, 120, 10),
+                TextInputStyle.Short, true, 120),
             new LabelBuilder().setLabel('What kind of request is this?')
                 .setDescription('Pick the closest one.').setStringSelectMenuComponent(kinds),
             textField('request', 'What would you like to see?',
                 'Describe it fully. For rules or errata: book, edition, page, and the text.',
-                TextInputStyle.Paragraph, true, 4000, 50,
+                TextInputStyle.Paragraph, true, 4000,
                 'Show how much jump MP a unit has left on its tooltip during the movement phase.'),
             textField('why', 'Why is it worth doing?',
                 'What problem it solves and who it helps. A rules citation is answer enough.',
@@ -315,15 +314,12 @@ export function rejectForm(draftId) {
 }
 
 /**
- * @param {number} [minLength] the fewest characters Discord accepts; 0 for none
+ * A text box. It never sets a minimum length: Discord answers a box below one with a bare "Something went wrong".
  * @param {string} [placeholder] a grey example shown in the empty box
  */
-function textField(id, label, description, style, isRequired, maxLength = 4000, minLength = 0, placeholder = '') {
+function textField(id, label, description, style, isRequired, maxLength = 4000, placeholder = '') {
     const input = new TextInputBuilder().setCustomId(id).setStyle(style).setRequired(isRequired)
         .setMaxLength(maxLength);
-    if (minLength > 0) {
-        input.setMinLength(minLength);
-    }
     if (placeholder) {
         input.setPlaceholder(placeholder);
     }
