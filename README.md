@@ -50,6 +50,16 @@ Only members holding a role in `TEAM_ROLE_IDS` can change the repository, approv
 (outside contributors without commit rights) and Administrator (expert players). Developer (Emeritus) and
 Developer (MekWars) are left out. `npm run list-server` prints the server's role and channel ids.
 
+## The report history and the dashboard
+
+The bot writes every attempt to `data/history.jsonl`: forms opened, files refused, reports sent, and who filed or
+rejected each one, with the reason. It holds players' Discord names and ids.
+
+`scripts/reports.js` lists the attempts, shows a waiting report in full, and approves or rejects one, for the Hammers
+Forge dashboard. Approving there does exactly what the Discord button does, and the buttons on Discord keep working.
+Whoever acts first wins, and the other is told so. The running bot does the work, so nothing happens while it is down.
+Anyone who can run commands as the bot's user can approve; `TEAM_ROLE_IDS` guards only Discord.
+
 ## Daily reminder
 
 At `REMINDER_TIME` (11:00 on the bot's computer by default: 07:00 Hawaii, 09:00 Washington, 18:00 Italy and Poland in winter) the bot posts in the review channel when reports are

@@ -245,3 +245,35 @@ function attachmentLine(attachments) {
 function defuse(value) {
     return value.replace(/@(?=[A-Za-z0-9])/g, '@​');
 }
+
+/**
+ * The issue a waiting report becomes.
+ * @param {object} draft
+ * @param {string[] | null} fileUrls the stored files' links, in the draft's order; null before they are stored
+ * @param {string | null} approver
+ */
+export function issueForDraft(draft, fileUrls, approver) {
+    const prefix = draft.kind === 'rfe' ? REPOSITORIES[draft.repository].rfeTitlePrefix ?? '' : '';
+    return buildIssue({
+        title: prefix && !draft.title.startsWith(prefix.trim()) ? `${prefix}${draft.title}` : draft.title,
+        whatWentWrong: draft.whatWentWrong,
+        expected: draft.expected,
+        steps: draft.steps,
+        systemInfo: draft.systemInfo,
+        errorExcerpt: draft.errorExcerpt,
+        attachment: (draft.attachments ?? []).map((file, index) => ({
+            name: file.name, size: file.size, url: fileUrls?.[index] ?? '(stored when approved)',
+        })),
+        reporter: draft.reporterName,
+        githubUsername: draft.githubUsername,
+        approver,
+        // A request keeps the request form wherever the team moves it.
+        template: draft.kind === 'rfe' ? 'rfe' : REPOSITORIES[draft.repository].template,
+        requestKind: draft.requestKind,
+        why: draft.why,
+        versionLabel: REPOSITORIES[draft.repository].versionLabel,
+        entry: draft.entry,
+        dataKind: draft.dataKind,
+        source: draft.source,
+    });
+}

@@ -51,14 +51,17 @@ import {
 
 import { readAttachment, summarizeEntries } from './bundle.js';
 import { loadConfig } from './config.js';
+import { Desk } from './desk.js';
 import { DraftStore } from './drafts.js';
 import {
     DATA_MENU_VALUE, githubButton, githubForm, kindMenu, rejectForm, REPORT_KINDS, reportForm, rfeForm, rfeMenu,
 } from './forms.js';
 import { GitHub } from './github.js';
 import { GITHUB_USERNAME, GitHubNames } from './githubNames.js';
-import { buildIssue, REPOSITORIES } from './issueBody.js';
+import { History } from './history.js';
+import { issueForDraft, REPOSITORIES } from './issueBody.js';
 import { reminderText } from './reminder.js';
+import { Review } from './review.js';
 import { StickyPanel } from './stickyPanel.js';
 import { parseSystemInfo } from './systemInfo.js';
 
@@ -76,6 +79,9 @@ const config = loadConfig();
 const github = new GitHub(config);
 const drafts = new DraftStore(config.dataDirectory);
 const githubNames = new GitHubNames(config.dataDirectory);
+const history = new History(config.dataDirectory);
+const review = new Review({ config, drafts, github, history, tellReporter });
+const desk = new Desk(config.dataDirectory, onDeskRequest);
 
 /**
  * GitHub usernames given with /bug github:, checked while the player fills in the form; the check runs in the
@@ -116,6 +122,7 @@ client.once(Events.ClientReady, (readyClient) => {
         }
     }, 60 * 1000).unref();
     scheduleReminder();
+    desk.start().catch((error) => console.error(`dashboard requests are off: ${error.message}`));
     // Puts the panel at the bottom on start, in case posts arrived while the bot was down.
     panel.scheduleMove();
 });
@@ -160,6 +167,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
         }
     } catch (error) {
         console.error(error);
+        if (interaction.isModalSubmit() && /^(report|rfe)-form:/.test(what)) {
+            await history.record('failed', { ...player(interaction), what: attemptName(what), reason: error.message });
+        }
         const isRfe = what === '/rfe' || what.startsWith('rfe-');
         const reply = {
             content: `Something jammed on our end (${error.message}). Try again in a moment, or file it on GitHub `
@@ -174,6 +184,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
         }
     }
 });
+
+/** Who, for the history. */
+function player(interaction) {
+    return { who: interaction.user.username, whoId: interaction.user.id };
+}
+
+/** What a form is for, from its id, e.g. "Bug report: MekHQ". */
+function attemptName(formId) {
+    const [form, value] = formId.split(':');
+    if (form === 'rfe-form') {
+        return `Idea: ${REPOSITORIES[value]?.display ?? value}`;
+    }
+    const kind = REPORT_KINDS.find((each) => each.value === value);
+    return kind?.kind === 'data' ? `Data problem: ${kind.dataKind}` : `Bug report: ${kind?.commandName ?? value}`;
+}
+
+/** Opens a form and notes that the player got that far. */
+async function openForm(interaction, form) {
+    await interaction.showModal(form);
+    await history.record('opened', { ...player(interaction), what: attemptName(form.data.custom_id) });
+}
 
 // ---- 1. The player: /bug, the choice, the form ----------------------------------------------------------------
 
@@ -210,7 +241,7 @@ async function onBugCommand(interaction) {
     // "/bug megamek" skips the menu and opens that form at once.
     const named = REPORT_KINDS.find((kind) => kind.value === interaction.options.getString('program'));
     if (named) {
-        await interaction.showModal(reportForm(named));
+        await openForm(interaction, reportForm(named));
         return;
     }
 
@@ -221,23 +252,26 @@ async function onBugCommand(interaction) {
         components: [kindMenu(dataOnly)],
         flags: MessageFlags.Ephemeral,
     });
+    await history.record('opened', { ...player(interaction), what: 'Bug report: menu' });
 }
 
 /** The pinned post's Report a bug button: the same menu as /bug on its own. */
 async function onPanelBug(interaction) {
     await interaction.reply({ content: 'Thanks for helping the MekTechs! What are you reporting?',
         components: [kindMenu()], flags: MessageFlags.Ephemeral });
+    await history.record('opened', { ...player(interaction), what: 'Bug report: menu' });
 }
 
 /** The pinned post's Suggest a feature button: the same menu as /rfe on its own. */
 async function onPanelRfe(interaction) {
     await interaction.reply({ content: 'Got an idea for the MekTechs? Which program is it for?',
         components: [rfeMenu()], flags: MessageFlags.Ephemeral });
+    await history.record('opened', { ...player(interaction), what: 'Idea: menu' });
 }
 
 async function onKindPicked(interaction) {
     const choice = REPORT_KINDS.find((kind) => kind.value === interaction.values[0]);
-    await interaction.showModal(reportForm(choice));
+    await openForm(interaction, reportForm(choice));
 }
 
 async function onReportForm(interaction) {
@@ -263,15 +297,16 @@ async function onRfeCommand(interaction) {
     // "/rfe MekHQ" skips the question.
     const program = interaction.options.getString('program');
     if (program) {
-        await interaction.showModal(rfeForm(program));
+        await openForm(interaction, rfeForm(program));
         return;
     }
     await interaction.reply({ content: 'Got an idea for the MekTechs? Which program is it for?',
         components: [rfeMenu()], flags: MessageFlags.Ephemeral });
+    await history.record('opened', { ...player(interaction), what: 'Idea: menu' });
 }
 
 async function onRfeProgramPicked(interaction) {
-    await interaction.showModal(rfeForm(interaction.values[0]));
+    await openForm(interaction, rfeForm(interaction.values[0]));
 }
 
 async function onRfeForm(interaction) {
@@ -317,6 +352,8 @@ async function receiveForm(interaction, acknowledgement, command) {
     const uploads = formUploads(interaction);
     const problem = filesProblem(uploads);
     if (problem) {
+        await history.record('refused', { ...player(interaction), what: attemptName(interaction.customId),
+            reason: problem });
         await interaction.editReply(`${problem} Run ${command} again when you're ready.`);
         return null;
     }
@@ -345,6 +382,8 @@ async function fileDraft(interaction, report, fileData) {
         githubUsername: await githubNames.get(interaction.user.id),
         channelId: interaction.channelId,
     }, fileData);
+    await history.record('sent', { ...player(interaction), id: draft.id, what: attemptName(interaction.customId),
+        title: draft.title, repository: draft.repository });
     const posted = await postForTeam(draft);
     // Kept so the post can be updated if the player adds their GitHub username afterwards.
     draft = await drafts.save({ ...draft, reviewMessageId: posted.id });
@@ -572,7 +611,7 @@ GitHub: ${draft.githubUsername}` : ''), inline: true },
     ];
 
     // The full issue as it will be filed, so the team can read it all before approving.
-    const preview = new AttachmentBuilder(Buffer.from(issueFor(draft, null, 'pending').body), {
+    const preview = new AttachmentBuilder(Buffer.from(issueForDraft(draft, null, 'pending').body), {
         name: `draft-${draft.id}.md`,
     });
 
@@ -582,37 +621,6 @@ GitHub: ${draft.githubUsername}` : ''), inline: true },
         files: [preview],
         allowedMentions: { parse: [] },
     };
-}
-
-/**
- * @param {object} draft
- * @param {string[] | null} fileUrls the stored files' links, in the draft's order; null before they are stored
- * @param {string} approver
- */
-function issueFor(draft, fileUrls, approver) {
-    const prefix = draft.kind === 'rfe' ? REPOSITORIES[draft.repository].rfeTitlePrefix ?? '' : '';
-    return buildIssue({
-        title: prefix && !draft.title.startsWith(prefix.trim()) ? `${prefix}${draft.title}` : draft.title,
-        whatWentWrong: draft.whatWentWrong,
-        expected: draft.expected,
-        steps: draft.steps,
-        systemInfo: draft.systemInfo,
-        errorExcerpt: draft.errorExcerpt,
-        attachment: (draft.attachments ?? []).map((file, index) => ({
-            name: file.name, size: file.size, url: fileUrls?.[index] ?? '(stored when approved)',
-        })),
-        reporter: draft.reporterName,
-        githubUsername: draft.githubUsername,
-        approver,
-        // A request keeps the request form wherever the team moves it.
-        template: draft.kind === 'rfe' ? 'rfe' : REPOSITORIES[draft.repository].template,
-        requestKind: draft.requestKind,
-        why: draft.why,
-        versionLabel: REPOSITORIES[draft.repository].versionLabel,
-        entry: draft.entry,
-        dataKind: draft.dataKind,
-        source: draft.source,
-    });
 }
 
 /** Only members holding one of TEAM_ROLE_IDS (Developer, Engineer, Administrator) may pick, approve or reject. */
@@ -652,47 +660,33 @@ async function onApprove(interaction) {
     if (await refuseUnlessTeam(interaction)) {
         return;
     }
-    const id = interaction.customId.split(':')[1];
-    const loaded = await drafts.load(id);
-    if (!loaded) {
-        await interaction.reply({ content: 'That draft is gone; was it filed already?', flags: MessageFlags.Ephemeral });
-        return;
-    }
     await interaction.deferUpdate();
-    const { draft, fileData } = loaded;
-    const approver = interaction.user.username;
+    await answerReviewer(interaction, await review.approve(interaction.customId.split(':')[1],
+        interaction.user.username, 'discord', (draft, outcome) => interaction.editReply(outcomeMessage(draft, outcome))));
+}
 
-    if (config.dryRun) {
-        const issue = issueFor(draft, fileData.map(() => 'https://example.invalid/dry-run'), approver);
-        // Like a real filing, a dry run sends the player nothing.
-        await interaction.editReply({
-            content: `**Dry run.** Approved by ${approver}. This would be filed to `
-                + `${github.ownerOf(draft.repository)}/${draft.repository} as "${issue.title}"; the body is attached.`,
-            components: [],
-            files: [new AttachmentBuilder(Buffer.from(issue.body), { name: `issue-${draft.id}.md` })],
-            attachments: [],
-            allowedMentions: { parse: [] },
-        });
-        await drafts.remove(id);
-        return;
+/** Tells the reviewer, privately, when somebody else got there first. */
+async function answerReviewer(interaction, { ok, message }) {
+    if (!ok) {
+        await interaction.followUp({ content: message, flags: MessageFlags.Ephemeral });
     }
+}
 
-    const fileUrls = [];
-    for (const [index, file] of (draft.attachments ?? []).entries()) {
-        fileUrls.push(await github.storeAttachment(`${draft.id}-${index + 1}-${safeFileName(file.name)}`,
-            fileData[index]));
-    }
-    const isRfe = draft.kind === 'rfe';
-    const tracker = REPOSITORIES[draft.repository];
-    const filed = await github.createIssue(draft.repository, issueFor(draft, fileUrls, approver), isRfe,
-        (isRfe ? tracker.rfeLabels : tracker.bugLabels) !== false);
+/** The team's post once its report is dealt with: no buttons, and on a dry run the finished issue. */
+function outcomeMessage(draft, { content, issue }) {
+    return { content, components: [], allowedMentions: { parse: [] }, ...(issue && {
+        files: [new AttachmentBuilder(Buffer.from(issue.body), { name: `issue-${draft.id}.md` })], attachments: [] }) };
+}
 
-    await interaction.editReply({
-        content: `Filed as ${filed.url} by ${approver}.`, components: [], allowedMentions: { parse: [] },
-    });
-    await tellReporter(draft, `the MegaMek team accepted your ${reportNoun(draft)} "${draft.title}". It's filed as `
-        + `${filed.url}`);
-    await drafts.remove(id);
+/** What the dashboard asks for, through scripts/reports.js. */
+function onDeskRequest({ action, id, by, reason }) {
+    const showOutcome = async (draft, outcome) => {
+        const channel = await client.channels.fetch(config.staffChannelId);
+        const post = await channel.messages.fetch(draft.reviewMessageId);
+        await post.edit(outcomeMessage(draft, outcome));
+    };
+    return action === 'approve' ? review.approve(id, by, 'dashboard', showOutcome)
+        : review.reject(id, reason, by, 'dashboard', showOutcome);
 }
 
 async function onRejectClicked(interaction) {
@@ -707,21 +701,10 @@ async function onRejectReason(interaction) {
     if (await refuseUnlessTeam(interaction)) {
         return;
     }
-    const id = interaction.customId.split(':')[1];
-    const loaded = await drafts.load(id);
-    if (!loaded) {
-        await interaction.reply({ content: 'That draft is gone.', flags: MessageFlags.Ephemeral });
-        return;
-    }
-    const reason = interaction.fields.getTextInputValue('reason');
     await interaction.deferUpdate();
-    await interaction.editReply({
-        content: `Rejected by ${interaction.user.username}: ${reason}`, components: [],
-        allowedMentions: { parse: [] },
-    });
-    await tellReporter(loaded.draft, `the MegaMek team checked your ${reportNoun(loaded.draft)} "${loaded.draft.title}" and `
-        + `didn't file it: ${reason}`);
-    await drafts.remove(id);
+    await answerReviewer(interaction, await review.reject(interaction.customId.split(':')[1],
+        interaction.fields.getTextInputValue('reason'), interaction.user.username, 'discord',
+        (draft, outcome) => interaction.editReply(outcomeMessage(draft, outcome))));
 }
 
 // ---- The team's daily reminder -----------------------------------------------------------------------------------
@@ -777,17 +760,9 @@ async function tellReporter(draft, message) {
     }
 }
 
-function reportNoun(draft) {
-    return draft.kind === 'rfe' ? 'enhancement request' : 'bug report';
-}
-
 function truncate(value, length) {
     const text = (value ?? '').trim() || '-';
     return text.length > length ? `${text.slice(0, length - 1)}…` : text;
-}
-
-function safeFileName(name) {
-    return name.replace(/[^A-Za-z0-9._-]+/g, '_');
 }
 
 // A log-in that never finishes would get past the watchdog, which starts once the bot is ready.
